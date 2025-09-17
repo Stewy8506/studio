@@ -47,9 +47,9 @@ export function SensorCard({ sensor, onConfigureClick }: SensorCardProps) {
   const Icon = iconMap[sensor.type] || BellRing;
 
   return (
-    <Card className="flex flex-col">
+    <Card className="flex flex-col bg-card/50 backdrop-blur-sm border-white/10">
       <CardHeader className="flex flex-row items-center gap-4 space-y-0 pb-2">
-        <div className="rounded-lg bg-primary/10 p-2">
+        <div className="p-2 bg-primary/10 rounded-lg">
             <Icon className="h-6 w-6 text-primary" />
         </div>
         <div className="flex-1">
@@ -75,7 +75,7 @@ export function SensorCard({ sensor, onConfigureClick }: SensorCardProps) {
       <CardFooter>
         <Button
           variant="outline"
-          className="w-full"
+          className="w-full bg-transparent hover:bg-white/10"
           onClick={() => onConfigureClick(sensor)}
         >
           <Settings className="mr-2 h-4 w-4" />

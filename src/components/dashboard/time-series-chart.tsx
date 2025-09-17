@@ -40,12 +40,12 @@ export function TimeSeriesChart({
   const chartConfig = {
     value: {
       label: unit,
-      color: 'hsl(var(--primary))',
+      color: 'hsl(var(--chart-1))',
     },
   } satisfies ChartConfig;
 
   return (
-    <Card>
+    <Card className="bg-card/50 backdrop-blur-sm border-white/10">
       <CardHeader>
         <CardTitle>{title}</CardTitle>
         <CardDescription>{description}</CardDescription>
@@ -57,7 +57,7 @@ export function TimeSeriesChart({
             margin={{ top: 5, right: 20, left: -10, bottom: 0 }}
             accessibilityLayer
           >
-            <CartesianGrid vertical={false} strokeDasharray="3 3" />
+            <CartesianGrid vertical={false} strokeDasharray="3 3" stroke="hsl(var(--border) / 0.5)" />
             <XAxis
               dataKey="time"
               tickLine={false}
@@ -79,7 +79,7 @@ export function TimeSeriesChart({
             <Line
               dataKey="value"
               type="monotone"
-              stroke="hsl(var(--primary))"
+              stroke="hsl(var(--chart-1))"
               strokeWidth={2}
               dot={false}
             />

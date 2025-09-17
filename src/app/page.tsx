@@ -6,7 +6,7 @@ export default function Home() {
   const initialSensors = getSensors();
   
   return (
-    <div className="flex min-h-screen w-full bg-muted/40">
+    <div className="flex min-h-screen w-full bg-background tech-gradient">
       <Sidebar />
       <DashboardClient
         initialSensors={initialSensors}
