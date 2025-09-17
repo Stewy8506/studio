@@ -4,14 +4,16 @@ import {getFirestore} from 'firebase/firestore';
 
 // Your web app's Firebase configuration
 const firebaseConfig = {
-  "projectId": "studio-3492317952-5c258",
-  "appId": "1:152944849402:web:f6494d3dc01b3f0f1db443",
-  "storageBucket": "studio-3492317952-5c258.firebasestorage.app",
-  "apiKey": "AIzaSyDwFnM4-Uo_BXdpg-4JBDsX6EPmuYDCrxY",
-  "authDomain": "studio-3492317952-5c258.firebaseapp.com",
-  "measurementId": "",
-  "messagingSenderId": "152944849402"
+  apiKey: "AIzaSyA92mBcZNPgvqBMVSAkzzM-vbFj1hlGXQ4",
+  authDomain: "energy-monitoring-system-bed71.firebaseapp.com",
+  databaseURL: "https://energy-monitoring-system-bed71-default-rtdb.firebaseio.com",
+  projectId: "energy-monitoring-system-bed71",
+  storageBucket: "energy-monitoring-system-bed71.firebasestorage.app",
+  messagingSenderId: "328010031078",
+  appId: "1:328010031078:web:22ebd6e90ab06af2bb0027",
+  measurementId: "G-8473RLM772"
 };
+
 
 // Initialize Firebase
 const app = getApps().length ? getApp() : initializeApp(firebaseConfig);
