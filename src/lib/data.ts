@@ -5,7 +5,7 @@ const SENSORS: Sensor[] = [
     id: 'voltage-1',
     name: 'Output Voltage',
     type: 'voltage',
-    value: 239.8,
+    value: 0,
     unit: 'V',
     status: 'ok',
     thresholds: { lower: 220, upper: 250 },
@@ -14,7 +14,7 @@ const SENSORS: Sensor[] = [
     id: 'current-1',
     name: 'Output Current',
     type: 'current',
-    value: 14.5,
+    value: 0,
     unit: 'A',
     status: 'ok',
     thresholds: { lower: 0, upper: 20 },
@@ -31,68 +31,15 @@ const getSensorStatus = (value: number, thresholds: Sensor['thresholds']): Senso
 
 
 export function getSensors(): Sensor[] {
-  return SENSORS.map(sensor => {
-    const newValue = generateNewValue(sensor.value, sensor.type);
-    return {
-      ...sensor,
-      value: newValue,
-      status: getSensorStatus(newValue, sensor.thresholds),
-    };
-  });
+    // This function can be used to get the initial sensor configuration
+    return SENSORS;
 }
 
-export function updateSensors(sensors: Sensor[]): Sensor[] {
+export function updateSensorStatus(sensors: Sensor[]): Sensor[] {
   return sensors.map(sensor => {
-    const newValue = generateNewValue(sensor.value, sensor.type);
     return {
       ...sensor,
-      value: newValue,
-      status: getSensorStatus(newValue, sensor.thresholds),
+      status: getSensorStatus(sensor.value, sensor.thresholds),
     };
   });
-}
-
-function generateNewValue(currentValue: number, type: Sensor['type']): number {
-    let change;
-    switch(type) {
-        case 'voltage': change = (Math.random() - 0.5) * 0.5; break;
-        case 'current': change = (Math.random() - 0.5) * 0.2; break;
-        case 'power': change = (Math.random() - 0.5) * 0.05; break;
-        case 'temperature': change = (Math.random() - 0.5) * 0.2; break;
-        case 'humidity': change = (Math.random() - 0.5) * 0.5; break;
-        case 'air-flow': change = (Math.random() - 0.5) * 0.1; break;
-        default: change = 0;
-    }
-    const newValue = currentValue + change;
-    return parseFloat(Math.max(0, newValue).toFixed(2));
-}
-
-export function getSensorTimeSeriesData(
-  sensorId: string,
-  count = 20
-): SensorDataPoint[] {
-  const sensor = SENSORS.find(s => s.id === sensorId);
-  if (!sensor) return [];
-
-  const data: SensorDataPoint[] = [];
-  let currentValue = sensor.value;
-  const now = new Date();
-
-  for (let i = count - 1; i >= 0; i--) {
-    const time = new Date(now.getTime() - i * 5000);
-    data.push({
-      time: time.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }),
-      value: currentValue,
-    });
-    currentValue = generateNewValue(currentValue, sensor.type);
-  }
-  return data;
-}
-
-export function getNewDataPoint(currentValue: number, type: Sensor['type']): SensorDataPoint {
-    const newValue = generateNewValue(currentValue, type);
-    return {
-        time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }),
-        value: newValue,
-    };
 }

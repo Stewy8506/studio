@@ -2,42 +2,69 @@
 
 import { useState, useEffect } from 'react';
 import type { Sensor, SensorDataPoint } from '@/lib/types';
-import { updateSensors, getNewDataPoint } from '@/lib/data';
-import { useInterval } from '@/hooks/use-interval';
+import { getSensors, updateSensorStatus } from '@/lib/data';
 import { SensorCard } from './sensor-card';
 import { TimeSeriesChart } from './time-series-chart';
 import { AlertConfigModal } from './alert-config-modal';
 import { Header } from './header';
+import { db } from '@/lib/firebase';
+import { collection, onSnapshot, query, orderBy, limit } from 'firebase/firestore';
 
 interface DashboardClientProps {
   initialSensors: Sensor[];
-  initialSensorData: Map<string, SensorDataPoint[]>;
 }
 
 export default function DashboardClient({
   initialSensors,
-  initialSensorData,
 }: DashboardClientProps) {
   const [sensors, setSensors] = useState<Sensor[]>(initialSensors);
-  const [sensorData, setSensorData] = useState(new Map(initialSensorData));
+  const [sensorData, setSensorData] = useState<Map<string, SensorDataPoint[]>>(new Map());
   const [configuringSensor, setConfiguringSensor] = useState<Sensor | null>(null);
   const [isRealtimeActive, setIsRealtimeActive] = useState(false);
 
-  useInterval(() => {
+  useEffect(() => {
     if (!isRealtimeActive) return;
 
-    const updatedSensors = updateSensors(sensors);
-    setSensors(updatedSensors);
+    const unsubscribes = sensors.map(sensor => {
+      const q = query(
+        collection(db, 'sensors', sensor.id, 'data'),
+        orderBy('time', 'desc'),
+        limit(20)
+      );
 
-    const newSensorData = new Map(sensorData);
-    updatedSensors.forEach(sensor => {
-      const data = newSensorData.get(sensor.id) || [];
-      const newDataPoint = getNewDataPoint(sensor.value, sensor.type);
-      const updatedData = [...data.slice(1), newDataPoint];
-      newSensorData.set(sensor.id, updatedData);
+      return onSnapshot(q, (querySnapshot) => {
+        const data: SensorDataPoint[] = [];
+        querySnapshot.forEach((doc) => {
+          const docData = doc.data();
+          const timestamp = docData.time.toDate();
+          data.unshift({
+            time: timestamp.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }),
+            value: docData.value,
+          });
+        });
+
+        if (data.length > 0) {
+            setSensors(prevSensors => {
+                const newSensors = prevSensors.map(s => 
+                    s.id === sensor.id ? { ...s, value: data[data.length-1].value } : s
+                );
+                return updateSensorStatus(newSensors);
+            });
+        }
+
+        setSensorData(prevData => {
+            const newMap = new Map(prevData);
+            newMap.set(sensor.id, data);
+            return newMap;
+        });
+      });
     });
-    setSensorData(newSensorData);
-  }, 2000);
+
+    return () => {
+      unsubscribes.forEach(unsub => unsub());
+    };
+  }, [isRealtimeActive, sensors]);
+
 
   const handleConfigureClick = (sensor: Sensor) => {
     setConfiguringSensor(sensor);
@@ -48,11 +75,12 @@ export default function DashboardClient({
   };
 
   const handleSaveThresholds = (sensorId: string, thresholds: { lower: number | null, upper: number | null }) => {
-    setSensors(prevSensors => 
-        prevSensors.map(s => 
+    setSensors(prevSensors => {
+        const newSensors = prevSensors.map(s => 
             s.id === sensorId ? { ...s, thresholds } : s
-        )
-    );
+        );
+        return updateSensorStatus(newSensors);
+    });
   };
 
   return (
