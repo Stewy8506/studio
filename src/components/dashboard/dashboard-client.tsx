@@ -36,11 +36,13 @@ export default function DashboardClient({
         const data: SensorDataPoint[] = [];
         querySnapshot.forEach((doc) => {
           const docData = doc.data();
-          const timestamp = docData.time.toDate();
-          data.unshift({
-            time: timestamp.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }),
-            value: docData.value,
-          });
+          if (docData.time) { // Ensure timestamp exists
+            const timestamp = docData.time.toDate();
+            data.unshift({
+              time: timestamp.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }),
+              value: docData.value,
+            });
+          }
         });
 
         if (data.length > 0) {
@@ -57,6 +59,8 @@ export default function DashboardClient({
             newMap.set(sensor.id, data);
             return newMap;
         });
+      }, (error) => {
+          console.error(`Error fetching data for sensor ${sensor.id}:`, error);
       });
     });
 
