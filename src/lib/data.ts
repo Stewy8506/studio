@@ -19,6 +19,15 @@ const SENSORS: Sensor[] = [
     status: 'ok',
     thresholds: { lower: 0, upper: 20 },
   },
+  {
+    id: 'power-1',
+    name: 'Output Power',
+    type: 'power',
+    value: 0,
+    unit: 'W',
+    status: 'ok',
+    thresholds: { lower: 0, upper: 4500 },
+  },
 ];
 
 const getSensorStatus = (value: number, thresholds: Sensor['thresholds']): SensorStatus => {

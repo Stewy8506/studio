@@ -25,7 +25,9 @@ export default function DashboardClient({
   useEffect(() => {
     if (!isRealtimeActive) return;
 
-    const unsubscribes = sensors.map(sensor => {
+    const sensorListeners = sensors.filter(s => s.type === 'voltage' || s.type === 'current');
+
+    const unsubscribes = sensorListeners.map(sensor => {
       const q = query(
         collection(db, 'sensors', sensor.id, 'data'),
         orderBy('time', 'desc'),
@@ -47,9 +49,22 @@ export default function DashboardClient({
 
         if (data.length > 0) {
             setSensors(prevSensors => {
-                const newSensors = prevSensors.map(s => 
-                    s.id === sensor.id ? { ...s, value: data[data.length-1].value } : s
+                const latestValue = data[data.length - 1].value;
+                let newSensors = prevSensors.map(s => 
+                    s.id === sensor.id ? { ...s, value: latestValue } : s
                 );
+
+                // Calculate Power
+                const voltageSensor = newSensors.find(s => s.type === 'voltage');
+                const currentSensor = newSensors.find(s => s.type === 'current');
+                
+                if (voltageSensor && currentSensor) {
+                    const powerValue = voltageSensor.value * currentSensor.value;
+                    newSensors = newSensors.map(s => 
+                        s.type === 'power' ? { ...s, value: parseFloat(powerValue.toFixed(2)) } : s
+                    );
+                }
+
                 return updateSensorStatus(newSensors);
             });
         }
@@ -94,7 +109,7 @@ export default function DashboardClient({
             onRealtimeChange={setIsRealtimeActive}
         />
         <main className="grid flex-1 items-start gap-4 p-4 sm:px-6 sm:py-0 md:gap-8">
-            <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-2 xl:grid-cols-2">
+            <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-3">
                 {sensors.map(sensor => (
                 <SensorCard
                     key={sensor.id}
@@ -104,7 +119,7 @@ export default function DashboardClient({
                 ))}
             </div>
             <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-2">
-                {sensors.map(sensor => (
+                {sensors.filter(s => s.type !== 'power').map(sensor => (
                     <TimeSeriesChart
                         key={sensor.id}
                         data={sensorData.get(sensor.id) || []}
