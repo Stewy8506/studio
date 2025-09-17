@@ -11,15 +11,6 @@ const SENSORS: Sensor[] = [
     thresholds: { lower: 220, upper: 250 },
   },
   {
-    id: 'current-1',
-    name: 'Output Current',
-    type: 'current',
-    value: 0,
-    unit: 'A',
-    status: 'ok',
-    thresholds: { lower: 0, upper: 20 },
-  },
-  {
     id: 'power-1',
     name: 'Output Power',
     type: 'power',
@@ -27,6 +18,15 @@ const SENSORS: Sensor[] = [
     unit: 'W',
     status: 'ok',
     thresholds: { lower: 0, upper: 4500 },
+  },
+  {
+    id: 'current-1',
+    name: 'Output Current',
+    type: 'current',
+    value: 0,
+    unit: 'A',
+    status: 'ok',
+    thresholds: { lower: 0, upper: 20 },
   },
 ];
 
