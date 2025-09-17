@@ -47,7 +47,7 @@ export function SensorCard({ sensor, onConfigureClick }: SensorCardProps) {
   const Icon = iconMap[sensor.type] || BellRing;
 
   return (
-    <Card className="flex flex-col bg-card/50 backdrop-blur-sm border-white/10">
+    <Card className="flex flex-col bg-gradient-to-br from-card/80 to-card/50 backdrop-blur-sm border-white/10">
       <CardHeader className="flex flex-row items-center gap-4 space-y-0 pb-2">
         <div className="p-2 bg-primary/10 rounded-lg">
             <Icon className="h-6 w-6 text-primary" />

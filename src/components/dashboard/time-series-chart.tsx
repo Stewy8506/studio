@@ -45,7 +45,7 @@ export function TimeSeriesChart({
   } satisfies ChartConfig;
 
   return (
-    <Card className="bg-card/50 backdrop-blur-sm border-white/10">
+    <Card className="bg-gradient-to-br from-card/80 to-card/50 backdrop-blur-sm border-white/10">
       <CardHeader>
         <CardTitle>{title}</CardTitle>
         <CardDescription>{description}</CardDescription>
