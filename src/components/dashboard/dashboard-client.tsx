@@ -19,14 +19,14 @@ export default function DashboardClient({
 }: DashboardClientProps) {
   const [sensors, setSensors] = useState<Sensor[]>(initialSensors);
   const [sensorData, setSensorData] = useState<Map<string, SensorDataPoint[]>>(new Map());
-  const [powerDataHistory, setPowerDataHistory] = useState<SensorDataPoint[]>([]);
   const [configuringSensor, setConfiguringSensor] = useState<Sensor | null>(null);
   const [isRealtimeActive, setIsRealtimeActive] = useState(false);
 
   useEffect(() => {
     if (!isRealtimeActive) return;
 
-    const sensorListeners = sensors.filter(s => s.type === 'voltage' || s.type === 'current');
+    // Listen to all sensors that have a timeseries chart (voltage and power)
+    const sensorListeners = sensors.filter(s => s.type === 'voltage' || s.type === 'power');
 
     const unsubscribes = sensorListeners.map(sensor => {
       const q = query(
@@ -60,33 +60,6 @@ export default function DashboardClient({
                 let newSensors = prevSensors.map(s => 
                     s.id === sensor.id ? { ...s, value: latestValue } : s
                 );
-
-                const voltageSensor = newSensors.find(s => s.type === 'voltage');
-                const currentSensor = newSensors.find(s => s.type === 'current');
-                
-                if (voltageSensor && currentSensor && voltageSensor.value > 0 && currentSensor.value > 0) {
-                    const powerValue = voltageSensor.value * currentSensor.value;
-                    newSensors = newSensors.map(s => 
-                        s.type === 'power' ? { ...s, value: parseFloat(powerValue.toFixed(2)) } : s
-                    );
-
-                    // Update power history
-                    const latestTimestamp = data[data.length - 1].time;
-                    const newPowerDataPoint = {
-                        time: latestTimestamp,
-                        value: parseFloat(powerValue.toFixed(2)),
-                    };
-                    
-                    setPowerDataHistory(prevHistory => {
-                        const newHistory = [...prevHistory, newPowerDataPoint];
-                        // Keep history limited to the last 20 points
-                        if (newHistory.length > 20) {
-                            return newHistory.slice(newHistory.length - 20);
-                        }
-                        return newHistory;
-                    });
-                }
-
                 return updateSensorStatus(newSensors);
             });
         }
@@ -95,8 +68,44 @@ export default function DashboardClient({
       });
     });
 
+    // Separate listener for current to calculate power
+    const currentSensor = sensors.find(s => s.type === 'current');
+    let unsubscribeCurrent: (() => void) | null = null;
+    if (currentSensor) {
+        const q = query(
+            collection(db, 'sensors', currentSensor.id, 'data'),
+            orderBy('time', 'desc'),
+            limit(1)
+        );
+        unsubscribeCurrent = onSnapshot(q, (querySnapshot) => {
+            if (querySnapshot.empty) return;
+            const latestDoc = querySnapshot.docs[0];
+            const latestData = latestDoc.data();
+
+            setSensors(prevSensors => {
+                const latestValue = latestData.value;
+                let newSensors = prevSensors.map(s => 
+                    s.id === currentSensor.id ? { ...s, value: latestValue } : s
+                );
+
+                const voltageSensor = newSensors.find(s => s.type === 'voltage');
+                if (voltageSensor && voltageSensor.value > 0 && latestValue > 0) {
+                     const powerValue = voltageSensor.value * latestValue;
+                     newSensors = newSensors.map(s => 
+                        s.type === 'power' ? { ...s, value: parseFloat(powerValue.toFixed(2)) } : s
+                    );
+                }
+                return updateSensorStatus(newSensors);
+            });
+        });
+    }
+
+
     return () => {
       unsubscribes.forEach(unsub => unsub());
+      if (unsubscribeCurrent) {
+        unsubscribeCurrent();
+      }
     };
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isRealtimeActive]);
@@ -150,7 +159,7 @@ export default function DashboardClient({
                 {powerSensor && (
                     <TimeSeriesChart
                         key={powerSensor.id}
-                        data={powerDataHistory}
+                        data={sensorData.get(powerSensor.id) || []}
                         title={powerSensor.name}
                         description={`Real-time ${powerSensor.type} readings.`}
                         unit={powerSensor.unit}
