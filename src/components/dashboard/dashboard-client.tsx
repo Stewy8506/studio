@@ -8,7 +8,7 @@ import { TimeSeriesChart } from './time-series-chart';
 import { AlertConfigModal } from './alert-config-modal';
 import { Header } from './header';
 import { rtdb } from '@/lib/firebase';
-import { ref, onValue, off, query, limitToLast, orderByChild } from 'firebase/database';
+import { ref, onChildAdded, off, query, limitToLast } from 'firebase/database';
 
 interface DashboardClientProps {
   initialSensors: Sensor[];
@@ -25,60 +25,62 @@ export default function DashboardClient({
   useEffect(() => {
     if (!isRealtimeActive) return;
 
-    // Listen to the root of your database, but only for the very last entry.
-    const dbRef = ref(rtdb, '/');
-    const recentReadingsQuery = query(dbRef, limitToLast(1));
+    const deviceId = 'device01';
+    const telemetryRef = ref(rtdb, `devices/${deviceId}/telemetry`);
+    const recentReadingsQuery = query(telemetryRef, limitToLast(50));
 
-    const unsubscribe = onValue(recentReadingsQuery, (snapshot) => {
-      const data = snapshot.val();
-      if (!data) return;
+    const unsubscribe = onChildAdded(recentReadingsQuery, (snapshot) => {
+      const reading = snapshot.val();
+      if (!reading) return;
 
-      // The snapshot will contain one key (the latest push ID). Get its value.
-      const latestPushId = Object.keys(data)[0];
-      const latestReading = data[latestPushId];
-
-      if (!latestReading) return;
-
-      const now = new Date();
-      const currentTime = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+      const vrms = Number(reading.vrms ?? 0);
+      const arms = Number(reading.arms ?? 0);
+      const power = Number(reading.power ?? (vrms * arms));
+      
+      let ts = Date.now();
+      if (reading.ts) {
+        // Handle timestamp in seconds or milliseconds
+        ts = Number(reading.ts) > 1e12 ? Number(reading.ts) : Number(reading.ts) * 1000;
+      }
+      const currentTime = new Date(ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
 
       setSensors(prevSensors => {
-        let newSensors = prevSensors.map(s => {
-          let newValue = s.value;
-          // Assuming latestReading keys match sensor types (e.g., latestReading.voltage)
-          if (latestReading[s.type] !== undefined) {
-            newValue = latestReading[s.type];
+        const newSensors = prevSensors.map(s => {
+          switch (s.type) {
+            case 'voltage':
+              return { ...s, value: parseFloat(vrms.toFixed(2)) };
+            case 'current':
+              return { ...s, value: parseFloat(arms.toFixed(2)) };
+            case 'power':
+              return { ...s, value: parseFloat(power.toFixed(2)) };
+            default:
+              return s;
           }
-          return { ...s, value: newValue };
         });
-
-        // Calculate power if voltage and current are available
-        const voltageSensor = newSensors.find(s => s.type === 'voltage');
-        const currentSensor = newSensors.find(s => s.type === 'current');
-
-        if (voltageSensor && currentSensor) {
-            const powerValue = voltageSensor.value * currentSensor.value;
-            newSensors = newSensors.map(s =>
-                s.type === 'power' ? { ...s, value: parseFloat(powerValue.toFixed(2)) } : s
-            );
-        }
         return updateSensorStatus(newSensors);
       });
 
-      // Update time-series data for charts
       setSensorData(prevData => {
         const newMap = new Map(prevData);
+        
+        const sensorMap: Record<Sensor['type'], number> = {
+            'voltage': vrms,
+            'current': arms,
+            'power': power,
+            'temperature': 0, // Placeholder
+            'humidity': 0, // Placeholder
+            'air-flow': 0, // Placeholder
+        };
+
         sensors.forEach(sensor => {
-            // Re-find the latest sensor value from the updated sensors state
-            const latestValue = sensors.find(s => s.id === sensor.id)?.value ?? 0;
-            // Only update the chart if the value for its type exists in the latest reading from RTDB, or if it's the calculated power sensor
-            if (latestReading[sensor.type] !== undefined || sensor.type === 'power') {
-                const currentData = newMap.get(sensor.id) || [];
+            const currentData = newMap.get(sensor.id) || [];
+            const valueForSensor = sensorMap[sensor.type];
+            if (valueForSensor !== undefined) {
                 const newDataPoint: SensorDataPoint = {
                     time: currentTime,
-                    value: latestValue,
+                    value: parseFloat(valueForSensor.toFixed(2)),
                 };
-                const updatedData = [...currentData, newDataPoint].slice(-20); // Keep last 20 points
+                const updatedData = [...currentData, newDataPoint].slice(-50); // Keep last 50 points
                 newMap.set(sensor.id, updatedData);
             }
         });
@@ -89,12 +91,12 @@ export default function DashboardClient({
       console.error("Error fetching data from Realtime Database:", error);
     });
 
-
     return () => {
-      off(dbRef);
+      // Detach the listener
+      off(telemetryRef, 'child_added', unsubscribe);
     };
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isRealtimeActive, sensors]);
+  }, [isRealtimeActive]);
 
 
   const handleConfigureClick = (sensor: Sensor) => {
