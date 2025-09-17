@@ -7,8 +7,8 @@ import { SensorCard } from './sensor-card';
 import { TimeSeriesChart } from './time-series-chart';
 import { AlertConfigModal } from './alert-config-modal';
 import { Header } from './header';
-import { db } from '@/lib/firebase';
-import { collection, onSnapshot, query, orderBy, limit } from 'firebase/firestore';
+import { rtdb } from '@/lib/firebase';
+import { ref, onValue, off } from 'firebase/database';
 
 interface DashboardClientProps {
   initialSensors: Sensor[];
@@ -25,87 +25,64 @@ export default function DashboardClient({
   useEffect(() => {
     if (!isRealtimeActive) return;
 
-    // Listen to all sensors that have a timeseries chart (voltage and power)
-    const sensorListeners = sensors.filter(s => s.type === 'voltage' || s.type === 'power');
+    // This path should match the root path where your ESP32 is writing telemetry data
+    const telemetryRef = ref(rtdb, 'telemetry');
 
-    const unsubscribes = sensorListeners.map(sensor => {
-      const q = query(
-        collection(db, 'sensors', sensor.id, 'data'),
-        orderBy('time', 'desc'),
-        limit(20)
-      );
+    const unsubscribe = onValue(telemetryRef, (snapshot) => {
+      const data = snapshot.val();
+      if (!data) return;
 
-      return onSnapshot(q, (querySnapshot) => {
-        const data: SensorDataPoint[] = [];
-        querySnapshot.forEach((doc) => {
-          const docData = doc.data();
-          if (docData.time) { // Ensure timestamp exists
-            const timestamp = docData.time.toDate();
-            data.unshift({
-              time: timestamp.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }),
-              value: docData.value,
-            });
+      const now = new Date();
+      const currentTime = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+
+      setSensors(prevSensors => {
+        let newSensors = prevSensors.map(s => {
+          let newValue = s.value;
+          // Assuming data keys match sensor types (e.g., data.voltage, data.current)
+          if (data[s.type] !== undefined) {
+            newValue = data[s.type];
           }
+          return { ...s, value: newValue };
         });
 
-        setSensorData(prevData => {
-            const newMap = new Map(prevData);
-            newMap.set(sensor.id, data);
-            return newMap;
-        });
+        // Calculate power if voltage and current are available
+        const voltageSensor = newSensors.find(s => s.type === 'voltage');
+        const currentSensor = newSensors.find(s => s.type === 'current');
 
-        if (data.length > 0) {
-            setSensors(prevSensors => {
-                const latestValue = data[data.length - 1].value;
-                let newSensors = prevSensors.map(s => 
-                    s.id === sensor.id ? { ...s, value: latestValue } : s
-                );
-                return updateSensorStatus(newSensors);
-            });
+        if (voltageSensor && currentSensor) {
+            const powerValue = voltageSensor.value * currentSensor.value;
+            newSensors = newSensors.map(s =>
+                s.type === 'power' ? { ...s, value: parseFloat(powerValue.toFixed(2)) } : s
+            );
         }
-      }, (error) => {
-          console.error(`Error fetching data for sensor ${sensor.id}:`, error);
+        return updateSensorStatus(newSensors);
       });
-    });
 
-    // Separate listener for current to calculate power
-    const currentSensor = sensors.find(s => s.type === 'current');
-    let unsubscribeCurrent: (() => void) | null = null;
-    if (currentSensor) {
-        const q = query(
-            collection(db, 'sensors', currentSensor.id, 'data'),
-            orderBy('time', 'desc'),
-            limit(1)
-        );
-        unsubscribeCurrent = onSnapshot(q, (querySnapshot) => {
-            if (querySnapshot.empty) return;
-            const latestDoc = querySnapshot.docs[0];
-            const latestData = latestDoc.data();
-
-            setSensors(prevSensors => {
-                const latestValue = latestData.value;
-                let newSensors = prevSensors.map(s => 
-                    s.id === currentSensor.id ? { ...s, value: latestValue } : s
-                );
-
-                const voltageSensor = newSensors.find(s => s.type === 'voltage');
-                if (voltageSensor && voltageSensor.value > 0 && latestValue > 0) {
-                     const powerValue = voltageSensor.value * latestValue;
-                     newSensors = newSensors.map(s => 
-                        s.type === 'power' ? { ...s, value: parseFloat(powerValue.toFixed(2)) } : s
-                    );
-                }
-                return updateSensorStatus(newSensors);
-            });
+      // Update time-series data for charts
+      setSensorData(prevData => {
+        const newMap = new Map(prevData);
+        sensors.forEach(sensor => {
+            if (data[sensor.type] !== undefined || sensor.type === 'power') {
+                const latestValue = sensors.find(s => s.id === sensor.id)?.value || 0;
+                const currentData = newMap.get(sensor.id) || [];
+                const newDataPoint: SensorDataPoint = {
+                    time: currentTime,
+                    value: latestValue,
+                };
+                const updatedData = [...currentData, newDataPoint].slice(-20); // Keep last 20 points
+                newMap.set(sensor.id, updatedData);
+            }
         });
-    }
+        return newMap;
+      });
+
+    }, (error) => {
+      console.error("Error fetching data from Realtime Database:", error);
+    });
 
 
     return () => {
-      unsubscribes.forEach(unsub => unsub());
-      if (unsubscribeCurrent) {
-        unsubscribeCurrent();
-      }
+      off(telemetryRef);
     };
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isRealtimeActive]);
