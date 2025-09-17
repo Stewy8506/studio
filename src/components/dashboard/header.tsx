@@ -23,8 +23,12 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import Image from "next/image";
 import { Logo } from '@/components/icons';
+import { Label } from '@/components/ui/label';
+import { Switch } from '@/components/ui/switch';
+import type { RealtimeSwitchProps } from '@/lib/types';
 
-export function Header() {
+
+export function Header({ isRealtimeActive, onRealtimeChange }: RealtimeSwitchProps) {
   return (
     <header className="sticky top-0 z-30 flex h-14 items-center gap-4 border-b bg-background px-4 sm:static sm:h-auto sm:border-0 sm:bg-transparent sm:px-6">
       <Sheet>
@@ -69,6 +73,14 @@ export function Header() {
       </Sheet>
       <div className="relative ml-auto flex-1 md:grow-0">
         <h1 className="text-xl font-semibold">Dashboard</h1>
+      </div>
+       <div className="flex items-center space-x-2">
+        <Switch 
+          id="realtime-toggle" 
+          checked={isRealtimeActive}
+          onCheckedChange={onRealtimeChange}
+        />
+        <Label htmlFor="realtime-toggle">Real-time Data</Label>
       </div>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>

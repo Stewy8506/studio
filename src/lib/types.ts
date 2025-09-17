@@ -25,3 +25,8 @@ export interface SensorDataPoint {
   time: string;
   value: number;
 }
+
+export interface RealtimeSwitchProps {
+    isRealtimeActive: boolean;
+    onRealtimeChange: (isActive: boolean) => void;
+}

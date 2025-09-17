@@ -7,6 +7,7 @@ import { useInterval } from '@/hooks/use-interval';
 import { SensorCard } from './sensor-card';
 import { TimeSeriesChart } from './time-series-chart';
 import { AlertConfigModal } from './alert-config-modal';
+import { Header } from './header';
 
 interface DashboardClientProps {
   initialSensors: Sensor[];
@@ -20,8 +21,11 @@ export default function DashboardClient({
   const [sensors, setSensors] = useState<Sensor[]>(initialSensors);
   const [sensorData, setSensorData] = useState(new Map(initialSensorData));
   const [configuringSensor, setConfiguringSensor] = useState<Sensor | null>(null);
+  const [isRealtimeActive, setIsRealtimeActive] = useState(false);
 
   useInterval(() => {
+    if (!isRealtimeActive) return;
+
     const updatedSensors = updateSensors(sensors);
     setSensors(updatedSensors);
 
@@ -51,51 +55,41 @@ export default function DashboardClient({
     );
   };
 
-  const microgridSensors = sensors.filter(s =>
-    ['voltage', 'current', 'power'].includes(s.type)
-  );
-  const environmentSensors = sensors.filter(
-    s => !['voltage', 'current', 'power'].includes(s.type)
-  );
-
   return (
-    <>
-      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-3">
-        {microgridSensors.map(sensor => (
-          <SensorCard
-            key={sensor.id}
-            sensor={sensor}
-            onConfigureClick={handleConfigureClick}
-          />
-        ))}
-      </div>
-      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-         {microgridSensors.map(sensor => (
-            <TimeSeriesChart
-                key={sensor.id}
-                data={sensorData.get(sensor.id) || []}
-                title={sensor.name}
-                description={`Real-time ${sensor.type} readings.`}
-                unit={sensor.unit}
+    <div className="flex flex-col sm:gap-4 sm:py-4 sm:pl-14 flex-1">
+        <Header 
+            isRealtimeActive={isRealtimeActive}
+            onRealtimeChange={setIsRealtimeActive}
+        />
+        <main className="grid flex-1 items-start gap-4 p-4 sm:px-6 sm:py-0 md:gap-8">
+            <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-2 xl:grid-cols-2">
+                {sensors.map(sensor => (
+                <SensorCard
+                    key={sensor.id}
+                    sensor={sensor}
+                    onConfigureClick={handleConfigureClick}
+                />
+                ))}
+            </div>
+            <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-2">
+                {sensors.map(sensor => (
+                    <TimeSeriesChart
+                        key={sensor.id}
+                        data={sensorData.get(sensor.id) || []}
+                        title={sensor.name}
+                        description={`Real-time ${sensor.type} readings.`}
+                        unit={sensor.unit}
+                    />
+                ))}
+            </div>
+            <AlertConfigModal
+                isOpen={!!configuringSensor}
+                onClose={handleCloseModal}
+                sensor={configuringSensor}
+                sensorData={configuringSensor ? sensorData.get(configuringSensor.id) || [] : []}
+                onSave={handleSaveThresholds}
             />
-         ))}
-      </div>
-      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-3">
-        {environmentSensors.map(sensor => (
-            <SensorCard
-                key={sensor.id}
-                sensor={sensor}
-                onConfigureClick={handleConfigureClick}
-            />
-        ))}
-      </div>
-      <AlertConfigModal
-        isOpen={!!configuringSensor}
-        onClose={handleCloseModal}
-        sensor={configuringSensor}
-        sensorData={configuringSensor ? sensorData.get(configuringSensor.id) || [] : []}
-        onSave={handleSaveThresholds}
-      />
-    </>
+        </main>
+    </div>
   );
 }

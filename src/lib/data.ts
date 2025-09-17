@@ -3,7 +3,7 @@ import type { Sensor, SensorDataPoint, SensorStatus } from './types';
 const SENSORS: Sensor[] = [
   {
     id: 'voltage-1',
-    name: 'Microgrid Voltage',
+    name: 'Output Voltage',
     type: 'voltage',
     value: 239.8,
     unit: 'V',
@@ -12,48 +12,12 @@ const SENSORS: Sensor[] = [
   },
   {
     id: 'current-1',
-    name: 'Microgrid Current',
+    name: 'Output Current',
     type: 'current',
     value: 14.5,
     unit: 'A',
     status: 'ok',
     thresholds: { lower: 0, upper: 20 },
-  },
-  {
-    id: 'power-1',
-    name: 'Microgrid Power',
-    type: 'power',
-    value: 3.47,
-    unit: 'kW',
-    status: 'ok',
-    thresholds: { lower: 0, upper: 5 },
-  },
-  {
-    id: 'temp-1',
-    name: 'Server Room Temp',
-    type: 'temperature',
-    value: 22.1,
-    unit: '°C',
-    status: 'ok',
-    thresholds: { lower: 18, upper: 27 },
-  },
-  {
-    id: 'humidity-1',
-    name: 'Server Room Humidity',
-    type: 'humidity',
-    value: 45.2,
-    unit: '%',
-    status: 'ok',
-    thresholds: { lower: 30, upper: 60 },
-  },
-  {
-    id: 'air-flow-1',
-    name: 'HVAC Air Flow',
-    type: 'air-flow',
-    value: 5.2,
-    unit: 'm/s',
-    status: 'ok',
-    thresholds: { lower: 2, upper: 10 },
   },
 ];
 
