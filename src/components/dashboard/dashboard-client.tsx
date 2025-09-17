@@ -8,7 +8,7 @@ import { TimeSeriesChart } from './time-series-chart';
 import { AlertConfigModal } from './alert-config-modal';
 import { Header } from './header';
 import { rtdb } from '@/lib/firebase';
-import { ref, onValue, off } from 'firebase/database';
+import { ref, onValue, off, query, limitToLast, orderByChild } from 'firebase/database';
 
 interface DashboardClientProps {
   initialSensors: Sensor[];
@@ -25,12 +25,19 @@ export default function DashboardClient({
   useEffect(() => {
     if (!isRealtimeActive) return;
 
-    // This path should match the root path where your ESP32 is writing telemetry data
-    const telemetryRef = ref(rtdb, 'telemetry');
+    // Listen to the root of your database, but only for the very last entry.
+    const dbRef = ref(rtdb, '/');
+    const recentReadingsQuery = query(dbRef, limitToLast(1));
 
-    const unsubscribe = onValue(telemetryRef, (snapshot) => {
+    const unsubscribe = onValue(recentReadingsQuery, (snapshot) => {
       const data = snapshot.val();
       if (!data) return;
+
+      // The snapshot will contain one key (the latest push ID). Get its value.
+      const latestPushId = Object.keys(data)[0];
+      const latestReading = data[latestPushId];
+
+      if (!latestReading) return;
 
       const now = new Date();
       const currentTime = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
@@ -38,9 +45,9 @@ export default function DashboardClient({
       setSensors(prevSensors => {
         let newSensors = prevSensors.map(s => {
           let newValue = s.value;
-          // Assuming data keys match sensor types (e.g., data.voltage, data.current)
-          if (data[s.type] !== undefined) {
-            newValue = data[s.type];
+          // Assuming latestReading keys match sensor types (e.g., latestReading.voltage)
+          if (latestReading[s.type] !== undefined) {
+            newValue = latestReading[s.type];
           }
           return { ...s, value: newValue };
         });
@@ -62,8 +69,10 @@ export default function DashboardClient({
       setSensorData(prevData => {
         const newMap = new Map(prevData);
         sensors.forEach(sensor => {
-            if (data[sensor.type] !== undefined || sensor.type === 'power') {
-                const latestValue = sensors.find(s => s.id === sensor.id)?.value || 0;
+            // Re-find the latest sensor value from the updated sensors state
+            const latestValue = sensors.find(s => s.id === sensor.id)?.value ?? 0;
+            // Only update the chart if the value for its type exists in the latest reading from RTDB, or if it's the calculated power sensor
+            if (latestReading[sensor.type] !== undefined || sensor.type === 'power') {
                 const currentData = newMap.get(sensor.id) || [];
                 const newDataPoint: SensorDataPoint = {
                     time: currentTime,
@@ -82,10 +91,10 @@ export default function DashboardClient({
 
 
     return () => {
-      off(telemetryRef);
+      off(dbRef);
     };
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isRealtimeActive]);
+  }, [isRealtimeActive, sensors]);
 
 
   const handleConfigureClick = (sensor: Sensor) => {
@@ -125,6 +134,15 @@ export default function DashboardClient({
             </div>
             <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-2">
                 {sensors.filter(s => s.type === 'voltage').map(sensor => (
+                    <TimeSeriesChart
+                        key={sensor.id}
+                        data={sensorData.get(sensor.id) || []}
+                        title={sensor.name}
+                        description={`Real-time ${sensor.type} readings.`}
+                        unit={sensor.unit}
+                    />
+                ))}
+                 {sensors.filter(s => s.type === 'current').map(sensor => (
                     <TimeSeriesChart
                         key={sensor.id}
                         data={sensorData.get(sensor.id) || []}
